@@ -16,8 +16,6 @@
 #include <string>
 #include <vector>
 
-namespace input {
-
 // Identifies one card position on the Board.
 struct Position {
     Letter letter;
@@ -93,10 +91,6 @@ Position readFaceDownPosition(
     }
 }
 
-} // namespace input
-
-namespace {
-
 // Reads a player count from two through four, retrying after invalid input.
 int readPlayerCount(std::istream& input, std::ostream& output) {
     std::string line;
@@ -136,7 +130,7 @@ std::string readPlayerName(
             throw std::runtime_error("Input ended before all player names were entered.");
         }
 
-        name = input::trim(name);
+        name = trim(name);
         if (!name.empty()) {
             return name;
         }
@@ -159,7 +153,7 @@ std::vector<Side> getPlayerSides(int playerCount) {
 }
 
 // Returns the three cards directly in front of the requested board side.
-std::vector<input::Position> getPreviewPositions(Side side) {
+std::vector<Position> getPreviewPositions(Side side) {
     switch (side) {
         case Side::top:
             return {
@@ -216,13 +210,13 @@ void showPrivatePreview(
     std::istream& input,
     std::ostream& output
 ) {
-    const std::vector<input::Position> positions = getPreviewPositions(player.getSide());
+    const std::vector<Position> positions = getPreviewPositions(player.getSide());
 
     output << "\n" << player.getName()
            << ", ask the other players to look away, then press Enter to view your cards.";
     waitForEnter(input);
 
-    for (const input::Position& position : positions) {
+    for (const Position& position : positions) {
         game.turnFaceUp(position.letter, position.number);
     }
 
@@ -230,7 +224,7 @@ void showPrivatePreview(
     output << "Press Enter when you are finished viewing your cards.";
     waitForEnter(input);
 
-    for (const input::Position& position : positions) {
+    for (const Position& position : positions) {
         game.turnFaceDown(position.letter, position.number);
     }
 
@@ -309,8 +303,8 @@ Player& playRound(
             continue;
         }
 
-        const input::Position position =
-            input::readFaceDownPosition(game, inputStream, output);
+        const Position position =
+            readFaceDownPosition(game, inputStream, output);
 
         game.turnFaceUp(position.letter, position.number);
         game.setCurrentCard(game.getCard(position.letter, position.number));
@@ -399,8 +393,6 @@ void displayFinalResults(const Game& game, std::ostream& output) {
     output << " with " << winningScore
            << (winningScore == 1 ? " ruby.\n" : " rubies.\n");
 }
-
-} // namespace
 
 int main() {
     try {
