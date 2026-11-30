@@ -22,6 +22,12 @@ struct Position {
     Number number;
 };
 
+// The two expert options can be enabled independently or together.
+struct GameMode {
+    bool expertDisplay;
+    bool expertRules;
+};
+
 // Removes leading and trailing whitespace from user-entered text.
 std::string trim(const std::string& text) {
     const std::string whitespace = " \t\r\n";
@@ -33,6 +39,38 @@ std::string trim(const std::string& text) {
 
     const std::string::size_type last = text.find_last_not_of(whitespace);
     return text.substr(first, last - first + 1);
+}
+
+// Reads one of the four supported combinations of display and rules.
+GameMode readGameMode(std::istream& input, std::ostream& output) {
+    std::string line;
+    while (true) {
+        output << "Choose a game mode:\n"
+               << "1. Base game\n"
+               << "2. Expert Display\n"
+               << "3. Expert Rules\n"
+               << "4. Both expert modes\n"
+               << "Enter 1-4: ";
+        if (!std::getline(input, line)) {
+            throw std::runtime_error("Input ended before a game mode was selected.");
+        }
+        const std::string choice = trim(line);
+        if (choice == "1") return {false, false};
+        if (choice == "2") return {true, false};
+        if (choice == "3") return {false, true};
+        if (choice == "4") return {true, true};
+        output << "Invalid mode. Please enter 1, 2, 3, or 4.\n";
+    }
+}
+
+// Display renderer for the base game or expert display mode, including the board and all players.
+void displayGame(Game& game, const GameMode& mode, std::ostream& output) {
+    if (!mode.expertDisplay) {
+        output << game;
+        return;
+    }
+
+    // expert display mode implementation here
 }
 
 // Converts a coordinate such as A1 or d4 into its Board enumerations.
@@ -207,6 +245,7 @@ void initializeRound(Game& game, Rules& rules) {
 void showPrivatePreview(
     Game& game,
     const Player& player,
+    const GameMode& mode,
     std::istream& input,
     std::ostream& output
 ) {
@@ -220,7 +259,8 @@ void showPrivatePreview(
         game.turnFaceUp(position.letter, position.number);
     }
 
-    output << "\n" << game;
+    output << '\n';
+    displayGame(game, mode, output);
     output << "Press Enter when you are finished viewing your cards.";
     waitForEnter(input);
 
@@ -235,11 +275,12 @@ void showPrivatePreview(
 // Gives every player their private preview in insertion order.
 void showPrivatePreviews(
     Game& game,
+    const GameMode& mode,
     std::istream& input,
     std::ostream& output
 ) {
     for (const Player& player : game.getPlayers()) {
-        showPrivatePreview(game, player, input, output);
+        showPrivatePreview(game, player, mode, input, output);
     }
 }
 
@@ -286,6 +327,7 @@ Player& getRoundWinner(Game& game) {
 Player& playRound(
     Game& game,
     Rules& rules,
+    const GameMode& mode,
     std::istream& inputStream,
     std::ostream& output
 ) {
@@ -299,7 +341,7 @@ Player& playRound(
             output << "No face-down cards remain. " << selectedPlayer.getName()
                    << " is out of this round.\n";
             game.getPlayer(selectedSide).setActive(false);
-            output << game;
+            displayGame(game, mode, output);
             continue;
         }
 
@@ -317,7 +359,7 @@ Player& playRound(
             game.getPlayer(selectedSide).setActive(false);
         }
 
-        output << game;
+        displayGame(game, mode, output);
     }
 
     return getRoundWinner(game);
@@ -396,7 +438,12 @@ void displayFinalResults(const Game& game, std::ostream& output) {
 
 int main() {
     try {
-        std::cout << "Memoarrr! - Base Game Setup\n\n";
+        std::cout << "Memoarrr!\n\n";
+
+        const GameMode mode = readGameMode(std::cin, std::cout);
+        if (mode.expertRules) {
+            std::cout << "Expert Rules selected; animal abilities are not implemented yet.\n";
+        }
 
         const int playerCount = readPlayerCount(std::cin, std::cout);
         std::vector<std::string> playerNames;
@@ -418,21 +465,21 @@ int main() {
             game.addPlayer(Player(playerNames[index], playerSides[index]));
         }
 
-        std::cout << "\nBase game created successfully.\n";
+        std::cout << "\nGame created successfully.\n";
         std::cout << "Initial game state:\n";
-        std::cout << game;
+        displayGame(game, mode, std::cout);
         Rules rules;
 
         while (!rules.gameOver(game)) {
             initializeRound(game, rules);
 
             std::cout << "\nPreparing round " << game.getRound() + 1 << ".\n";
-            showPrivatePreviews(game, std::cin, std::cout);
+            showPrivatePreviews(game, mode, std::cin, std::cout);
 
             std::cout << "Round " << game.getRound() + 1 << " is ready.\n\n";
-            std::cout << game;
+            displayGame(game, mode, std::cout);
 
-            Player& roundWinner = playRound(game, rules, std::cin, std::cout);
+            Player& roundWinner = playRound(game, rules, mode, std::cin, std::cout);
             std::cout << '\n';
             awardRoundWinner(game, roundWinner, rubisDeck, std::cout);
         }
