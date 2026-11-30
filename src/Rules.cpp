@@ -37,6 +37,10 @@ bool Rules::roundOver(const Game& game) const {
         }
     }
 
+    if (activePlayers == 0) {
+        throw std::logic_error("Round has no active players.");
+    }
+
     return activePlayers == 1;
 }
 

@@ -6,6 +6,9 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstddef>
+#include <cstdlib>
+#include <ctime>
 #include <exception>
 #include <iostream>
 #include <sstream>
@@ -342,10 +345,8 @@ void awardRoundWinner(
     winner.addRubis(*reward);
     game.setRound(completedRound);
 
-    const int rubyCount = static_cast<int>(*reward);
     output << winner.getName() << " wins round " << completedRound
-           << " and receives " << rubyCount
-           << (rubyCount == 1 ? " ruby.\n" : " rubies.\n");
+           << " and receives a ruby card.\n";
 }
 
 // Prints a list of tied winner names.
@@ -353,7 +354,7 @@ void printWinnerNames(
     const std::vector<Player>& winners,
     std::ostream& output
 ) {
-    for (std::vector<Player>::size_type index = 0; index < winners.size(); ++index) {
+    for (std::size_t index = 0; index < winners.size(); ++index) {
         if (index > 0) {
             output << (index + 1 == winners.size() ? " and " : ", ");
         }
@@ -413,7 +414,8 @@ int main() {
             playerNames.push_back(readPlayerName(std::cin, std::cout, playerNumber));
         }
 
-        // Construct and shuffle both singleton decks before gameplay begins.
+        // The singleton deck constructors shuffle when first created.
+        std::srand(static_cast<unsigned int>(std::time(nullptr)));
         CardDeck::make_CardDeck();
         RubisDeck& rubisDeck = RubisDeck::make_RubisDeck();
 
@@ -425,6 +427,8 @@ int main() {
         }
 
         std::cout << "\nBase game created successfully.\n";
+        std::cout << "Initial game state:\n";
+        std::cout << game;
         Rules rules;
 
         while (!rules.gameOver(game)) {
@@ -443,7 +447,7 @@ int main() {
 
         displayFinalResults(game, std::cout);
     } catch (const std::exception& error) {
-        std::cerr << "Unable to create the game: " << error.what() << '\n';
+        std::cerr << "Game error: " << error.what() << '\n';
         return 1;
     }
 
