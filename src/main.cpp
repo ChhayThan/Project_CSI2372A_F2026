@@ -22,6 +22,11 @@ struct Position {
     Number number;
 };
 
+std::string positionText(const Position& position) {
+    return std::string(1, static_cast<char>('A' + static_cast<int>(position.letter))) +
+           static_cast<char>('1' + static_cast<int>(position.number));
+}
+
 // The two expert options can be enabled independently or together.
 struct GameMode {
     bool expertDisplay;
@@ -97,6 +102,7 @@ bool parsePosition(const std::string& text, Position& position) {
 // Reads a valid, face-down, non-center Board position.
 Position readFaceDownPosition(
     const Game& game,
+    const Rules& rules,
     std::istream& input,
     std::ostream& output
 ) {
@@ -125,8 +131,55 @@ Position readFaceDownPosition(
             continue;
         }
 
+        if (rules.isBlocked(position.letter, position.number)) {
+            output << "That card is blocked for this turn. Choose another card.\n";
+            continue;
+        }
+
         return position;
     }
+}
+
+// Reads a revealed card for the penguin ability.
+Position readFaceUpPosition(
+    const Game& game, const Rules& rules, std::istream& input, std::ostream& output
+) {
+    std::string line;
+    while (true) {
+        output << "Choose a face-up card to turn down (A1-E5): ";
+        if (!std::getline(input, line)) {
+            throw std::runtime_error("Input ended before the penguin choice.");
+        }
+        Position position{};
+        if (!parsePosition(line, position) ||
+            !rules.canFlipPenguin(game, position.letter, position.number)) {
+            output << "Choose an existing face-up card.\n";
+            continue;
+        }
+        return position;
+    }
+}
+
+// Reads the adjacent card selected for an octopus swap.
+Position readOctopusNeighbor(
+    const Rules& rules, const Position& position, std::istream& input, std::ostream& output
+) {
+    std::string line;
+    Position neighbor{};
+    while (true) {
+        output << "Octopus: choose an adjacent card to swap with: ";
+        if (!std::getline(input, line)) {
+            throw std::runtime_error("Input ended before the octopus choice.");
+        }
+        if (parsePosition(line, neighbor) &&
+            rules.canSwapOctopus(position.letter, position.number,
+                                 neighbor.letter, neighbor.number)) {
+            break;
+        }
+        output << "Choose an adjacent card in the same row or column.\n";
+    }
+
+    return neighbor;
 }
 
 // Reads a player count from two through four, retrying after invalid input.
@@ -284,34 +337,6 @@ void showPrivatePreviews(
     }
 }
 
-// Returns true when at least one non-center card remains face down.
-bool hasFaceDownCard(const Game& game) {
-    const Letter letters[] = {
-        Letter::A, Letter::B, Letter::C, Letter::D, Letter::E
-    };
-    const Number numbers[] = {
-        Number::One,
-        Number::Two,
-        Number::Three,
-        Number::Four,
-        Number::Five
-    };
-
-    for (Letter letter : letters) {
-        for (Number number : numbers) {
-            if (letter == Letter::C && number == Number::Three) {
-                continue;
-            }
-
-            if (!game.isFaceUp(letter, number)) {
-                return true;
-            }
-        }
-    }
-
-    return false;
-}
-
 // Returns the sole active player after a round has ended.
 Player& getRoundWinner(Game& game) {
     for (const Player& player : game.getPlayers()) {
@@ -323,7 +348,7 @@ Player& getRoundWinner(Game& game) {
     throw std::logic_error("Round ended without an active player.");
 }
 
-// Runs base-game turns until only one player remains active.
+// Runs base or expert turns until only one player remains active.
 Player& playRound(
     Game& game,
     Rules& rules,
@@ -334,32 +359,80 @@ Player& playRound(
     while (!rules.roundOver(game)) {
         const Player& selectedPlayer = rules.getNextPlayer(game);
         const Side selectedSide = selectedPlayer.getSide();
+        rules.beginTurn();
 
         output << "\n" << selectedPlayer.getName() << "'s turn.\n";
+        bool revealAgain = true;
+        while (revealAgain && selectedPlayer.isActive()) {
+            revealAgain = false;
+            if (!rules.hasSelectableFaceDownCard(game)) {
+                output << "No selectable face-down cards remain. "
+                       << selectedPlayer.getName() << " is out of this round.\n";
+                game.getPlayer(selectedSide).setActive(false);
+                break;
+            }
 
-        if (!hasFaceDownCard(game)) {
-            output << "No face-down cards remain. " << selectedPlayer.getName()
-                   << " is out of this round.\n";
-            game.getPlayer(selectedSide).setActive(false);
-            displayGame(game, mode, output);
-            continue;
-        }
+            const Position position =
+                readFaceDownPosition(game, rules, inputStream, output);
+            rules.selectionMade(); // A walrus block applies to one selection only.
+            game.turnFaceUp(position.letter, position.number);
+            game.setCurrentCard(game.getCard(position.letter, position.number));
 
-        const Position position =
-            readFaceDownPosition(game, inputStream, output);
-
-        game.turnFaceUp(position.letter, position.number);
-        game.setCurrentCard(game.getCard(position.letter, position.number));
-
-        if (rules.isValid(game)) {
+            // A failed match ends this player's turn before any animal ability.
+            if (!rules.isValid(game)) {
+                output << "The selected card does not match. "
+                       << selectedPlayer.getName() << " is out of this round.\n";
+                game.getPlayer(selectedSide).setActive(false);
+                break;
+            }
             output << "The selected card is valid.\n";
-        } else {
-            output << "The selected card does not match. "
-                   << selectedPlayer.getName() << " is out of this round.\n";
-            game.getPlayer(selectedSide).setActive(false);
-        }
 
-        displayGame(game, mode, output);
+            const ExpertAction action = mode.expertRules
+                ? rules.expertAction(game) : ExpertAction::None;
+            switch (action) {
+                case ExpertAction::Octopus: {
+                    const Position neighbor =
+                        readOctopusNeighbor(rules, position, inputStream, output);
+                    rules.swapOctopus(game, position.letter, position.number,
+                                      neighbor.letter, neighbor.number);
+                    output << "Octopus swapped with " << positionText(neighbor) << ".\n";
+                    break;
+                }
+                case ExpertAction::Penguin: {
+                    const Position toHide =
+                        readFaceUpPosition(game, rules, inputStream, output);
+                    rules.flipPenguin(game, toHide.letter, toHide.number);
+                    output << positionText(toHide) << " was turned face down.\n";
+                    break;
+                }
+                case ExpertAction::Walrus: {
+                    output << "Walrus: block one face-down card for the next player.\n";
+                    const Position blocked =
+                        readFaceDownPosition(game, rules, inputStream, output);
+                    rules.blockForNextTurn(game, blocked.letter, blocked.number);
+                    output << positionText(blocked) << " is blocked for the next turn.\n";
+                    break;
+                }
+                case ExpertAction::Crab:
+                    output << "Crab: reveal another card immediately.\n";
+                    revealAgain = true;
+                    break;
+                case ExpertAction::Turtle: {
+                    const Player* skipped = rules.skipNextPlayer(game);
+                    if (skipped != nullptr) {
+                        output << "Turtle: " << skipped->getName()
+                               << " skips their next turn.\n";
+                    }
+                    break;
+                }
+                case ExpertAction::None:
+                    break;
+            }
+            displayGame(game, mode, output);
+        }
+        if (!selectedPlayer.isActive()) {
+            displayGame(game, mode, output);
+        }
     }
 
     return getRoundWinner(game);
@@ -441,9 +514,6 @@ int main() {
         std::cout << "Memoarrr!\n\n";
 
         const GameMode mode = readGameMode(std::cin, std::cout);
-        if (mode.expertRules) {
-            std::cout << "Expert Rules selected; animal abilities are not implemented yet.\n";
-        }
 
         const int playerCount = readPlayerCount(std::cin, std::cout);
         std::vector<std::string> playerNames;
