@@ -87,10 +87,6 @@ bool Rules::isBlocked(Letter letter, Number number) const {
     return hasCurrentBlock && letter == currentBlockLetter && number == currentBlockNumber;
 }
 
-void Rules::selectionMade() {
-    hasCurrentBlock = false;
-}
-
 bool Rules::hasSelectableFaceDownCard(const Game& game) const {
     return hasFaceDownCard(game, true);
 }
@@ -103,7 +99,7 @@ bool Rules::hasFaceDownCard(const Game& game, bool excludeCurrentBlock) const {
 
     for (Letter letter : letters) {
         for (Number number : numbers) {
-            if ((letter != Letter::C || number != Number::Three) &&
+            if (Board::isPlayablePosition(letter, number) &&
                 !game.isFaceUp(letter, number) &&
                 (!excludeCurrentBlock || !isBlocked(letter, number))) {
                 return true;
@@ -135,7 +131,8 @@ ExpertAction Rules::expertAction(const Game& game) const {
 
 bool Rules::canSwapOctopus(Letter fromLetter, Number fromNumber,
                            Letter toLetter, Number toNumber) const {
-    if (toLetter == Letter::C && toNumber == Number::Three) {
+    if (!Board::isPlayablePosition(fromLetter, fromNumber) ||
+        !Board::isPlayablePosition(toLetter, toNumber)) {
         return false;
     }
     const int rowDifference = static_cast<int>(fromLetter) - static_cast<int>(toLetter);
@@ -167,8 +164,9 @@ void Rules::swapOctopus(Game& game, Letter fromLetter, Number fromNumber,
 }
 
 bool Rules::canFlipPenguin(const Game& game, Letter letter, Number number) const {
-    return !(letter == Letter::C && number == Number::Three) &&
-           game.isFaceUp(letter, number);
+    return Board::isPlayablePosition(letter, number) &&
+           game.isFaceUp(letter, number) &&
+           game.getCard(letter, number) != game.getCurrentCard();
 }
 
 void Rules::flipPenguin(Game& game, Letter letter, Number number) const {
@@ -179,7 +177,7 @@ void Rules::flipPenguin(Game& game, Letter letter, Number number) const {
 }
 
 void Rules::blockForNextTurn(const Game& game, Letter letter, Number number) {
-    if ((letter == Letter::C && number == Number::Three) ||
+    if (!Board::isPlayablePosition(letter, number) ||
         game.isFaceUp(letter, number)) {
         throw std::invalid_argument("Walrus requires a face-down card.");
     }

@@ -32,14 +32,11 @@ class Rules {
         // Restarts turn selection at the first player.
         void resetTurnOrder();
 
-        // Starts a turn, applying a pending walrus block to its first selection.
+        // Starts a turn, applying a pending walrus block for that entire turn.
         void beginTurn();
 
-        // Returns whether the position is blocked for the current selection.
+        // Returns whether the position is blocked for the current turn.
         bool isBlocked(Letter letter, Number number) const;
-
-        // Ends a walrus block after the affected player's first selection.
-        void selectionMade();
 
         // Returns whether the current player has a selectable face-down card.
         bool hasSelectableFaceDownCard(const Game& game) const;

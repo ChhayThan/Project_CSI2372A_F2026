@@ -54,6 +54,9 @@ class Game {
         // Returns the card pointer stored at the requested board position.
         Card* getCard(const Letter& letter, const Number& number);
 
+        // Returns the card at a position without allowing it to be modified.
+        const Card* getCard(const Letter& letter, const Number& number) const;
+
         // Replaces the card pointer stored at the requested board position.
         void setCard(const Letter& letter, const Number& number, Card* card);
 

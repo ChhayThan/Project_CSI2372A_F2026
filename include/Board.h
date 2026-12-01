@@ -19,10 +19,11 @@ class Board{
         // 5x5 grid tracking whether each card is currently face up (true) or face down (false)
         std::array<std::array<bool, 5>, 5> faceUp;
 
-        bool isValid(const Letter&, const Number&) const;
-        
     public:
         Board();
+
+        // Returns whether the coordinate contains a card (C3 is empty).
+        static bool isPlayablePosition(Letter letter, Number number);
 
         bool isFaceUp(const Letter&, const Number&) const;
         bool turnFaceUp(const Letter&, const Number&);

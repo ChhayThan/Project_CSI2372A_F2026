@@ -69,7 +69,7 @@ GameMode readGameMode(std::istream& input, std::ostream& output) {
 }
 
 // Display renderer for the base game or expert display mode, including the board and all players.
-void displayGame(Game& game, const GameMode& mode, std::ostream& output) {
+void displayGame(const Game& game, const GameMode& mode, std::ostream& output) {
     if (!mode.expertDisplay) {
         output << game;
         return;
@@ -99,17 +99,22 @@ bool parsePosition(const std::string& text, Position& position) {
     return true;
 }
 
-// Reads a valid, face-down, non-center Board position.
+enum class FaceDownChoice { Reveal, WalrusTarget };
+
+// Reads a face-down card for a reveal or a walrus target.
 Position readFaceDownPosition(
     const Game& game,
     const Rules& rules,
     std::istream& input,
-    std::ostream& output
+    std::ostream& output,
+    FaceDownChoice purpose = FaceDownChoice::Reveal
 ) {
     std::string line;
 
     while (true) {
-        output << "Select a face-down card (A1-E5): ";
+        output << (purpose == FaceDownChoice::Reveal
+            ? "Select a face-down card (A1-E5): "
+            : "Choose a face-down card to block (A1-E5): ");
 
         if (!std::getline(input, line)) {
             throw std::runtime_error("Input ended before a card was selected.");
@@ -121,7 +126,7 @@ Position readFaceDownPosition(
             continue;
         }
 
-        if (position.letter == Letter::C && position.number == Number::Three) {
+        if (!Board::isPlayablePosition(position.letter, position.number)) {
             output << "C3 is the empty center and cannot be selected.\n";
             continue;
         }
@@ -131,7 +136,8 @@ Position readFaceDownPosition(
             continue;
         }
 
-        if (rules.isBlocked(position.letter, position.number)) {
+        if (purpose == FaceDownChoice::Reveal &&
+            rules.isBlocked(position.letter, position.number)) {
             output << "That card is blocked for this turn. Choose another card.\n";
             continue;
         }
@@ -140,23 +146,27 @@ Position readFaceDownPosition(
     }
 }
 
-// Reads a revealed card for the penguin ability.
-Position readFaceUpPosition(
-    const Game& game, const Rules& rules, std::istream& input, std::ostream& output
+// Reads a face-up card for penguin, or returns false if the player skips.
+bool readFaceUpPosition(
+    const Game& game, const Rules& rules, std::istream& input,
+    std::ostream& output, Position& position
 ) {
     std::string line;
     while (true) {
-        output << "Choose a face-up card to turn down (A1-E5): ";
+        output << "Choose a face-up card to turn down (A1-E5), or S to skip: ";
         if (!std::getline(input, line)) {
             throw std::runtime_error("Input ended before the penguin choice.");
         }
-        Position position{};
+        const std::string choice = trim(line);
+        if (choice == "S" || choice == "s") {
+            return false;
+        }
         if (!parsePosition(line, position) ||
             !rules.canFlipPenguin(game, position.letter, position.number)) {
-            output << "Choose an existing face-up card.\n";
+            output << "Choose another face-up card or S to skip.\n";
             continue;
         }
-        return position;
+        return true;
     }
 }
 
@@ -374,7 +384,6 @@ Player& playRound(
 
             const Position position =
                 readFaceDownPosition(game, rules, inputStream, output);
-            rules.selectionMade(); // A walrus block applies to one selection only.
             game.turnFaceUp(position.letter, position.number);
             game.setCurrentCard(game.getCard(position.letter, position.number));
 
@@ -386,9 +395,11 @@ Player& playRound(
                 break;
             }
             output << "The selected card is valid.\n";
+            displayGame(game, mode, output);
 
             const ExpertAction action = mode.expertRules
                 ? rules.expertAction(game) : ExpertAction::None;
+            bool boardChanged = false;
             switch (action) {
                 case ExpertAction::Octopus: {
                     const Position neighbor =
@@ -396,19 +407,25 @@ Player& playRound(
                     rules.swapOctopus(game, position.letter, position.number,
                                       neighbor.letter, neighbor.number);
                     output << "Octopus swapped with " << positionText(neighbor) << ".\n";
+                    boardChanged = true;
                     break;
                 }
                 case ExpertAction::Penguin: {
-                    const Position toHide =
-                        readFaceUpPosition(game, rules, inputStream, output);
-                    rules.flipPenguin(game, toHide.letter, toHide.number);
-                    output << positionText(toHide) << " was turned face down.\n";
+                    Position toHide{};
+                    if (readFaceUpPosition(game, rules, inputStream, output, toHide)) {
+                        rules.flipPenguin(game, toHide.letter, toHide.number);
+                        output << positionText(toHide) << " was turned face down.\n";
+                        boardChanged = true;
+                    } else {
+                        output << "Penguin: no card was turned face down.\n";
+                    }
                     break;
                 }
                 case ExpertAction::Walrus: {
                     output << "Walrus: block one face-down card for the next player.\n";
                     const Position blocked =
-                        readFaceDownPosition(game, rules, inputStream, output);
+                        readFaceDownPosition(game, rules, inputStream, output,
+                                             FaceDownChoice::WalrusTarget);
                     rules.blockForNextTurn(game, blocked.letter, blocked.number);
                     output << positionText(blocked) << " is blocked for the next turn.\n";
                     break;
@@ -428,7 +445,9 @@ Player& playRound(
                 case ExpertAction::None:
                     break;
             }
-            displayGame(game, mode, output);
+            if (boardChanged) {
+                displayGame(game, mode, output);
+            }
         }
         if (!selectedPlayer.isActive()) {
             displayGame(game, mode, output);

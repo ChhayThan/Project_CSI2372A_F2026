@@ -97,6 +97,10 @@ Card* Game::getCard(const Letter& letter, const Number& number) {
     return board.getCard(letter, number);
 }
 
+const Card* Game::getCard(const Letter& letter, const Number& number) const {
+    return board.getCard(letter, number);
+}
+
 void Game::setCard(const Letter& letter, const Number& number, Card* card) {
     board.setCard(letter, number, card);
 }
