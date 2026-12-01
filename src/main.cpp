@@ -1,50 +1,28 @@
 #include "CardDeck.h"
+#include "ExpertRules.h"
+#include "Input.h"
 #include "Game.h"
 #include "Player.h"
 #include "Rules.h"
 #include "RubisDeck.h"
 
 #include <algorithm>
-#include <cctype>
 #include <cstddef>
 #include <cstdlib>
 #include <ctime>
 #include <exception>
 #include <iostream>
+#include <memory>
 #include <sstream>
 #include <stdexcept>
 #include <string>
 #include <vector>
-
-// Identifies one card position on the Board.
-struct Position {
-    Letter letter;
-    Number number;
-};
-
-std::string positionText(const Position& position) {
-    return std::string(1, static_cast<char>('A' + static_cast<int>(position.letter))) +
-           static_cast<char>('1' + static_cast<int>(position.number));
-}
 
 // The two expert options can be enabled independently or together.
 struct GameMode {
     bool expertDisplay;
     bool expertRules;
 };
-
-// Removes leading and trailing whitespace from user-entered text.
-std::string trim(const std::string& text) {
-    const std::string whitespace = " \t\r\n";
-    const std::string::size_type first = text.find_first_not_of(whitespace);
-
-    if (first == std::string::npos) {
-        return "";
-    }
-
-    const std::string::size_type last = text.find_last_not_of(whitespace);
-    return text.substr(first, last - first + 1);
-}
 
 // Reads one of the four supported combinations of display and rules.
 GameMode readGameMode(std::istream& input, std::ostream& output) {
@@ -76,120 +54,6 @@ void displayGame(const Game& game, const GameMode& mode, std::ostream& output) {
     }
 
     // expert display mode implementation here
-}
-
-// Converts a coordinate such as A1 or d4 into its Board enumerations.
-bool parsePosition(const std::string& text, Position& position) {
-    const std::string coordinate = trim(text);
-    if (coordinate.size() != 2) {
-        return false;
-    }
-
-    const char row = static_cast<char>(
-        std::toupper(static_cast<unsigned char>(coordinate[0]))
-    );
-    const char column = coordinate[1];
-
-    if (row < 'A' || row > 'E' || column < '1' || column > '5') {
-        return false;
-    }
-
-    position.letter = static_cast<Letter>(row - 'A');
-    position.number = static_cast<Number>(column - '1');
-    return true;
-}
-
-enum class FaceDownChoice { Reveal, WalrusTarget };
-
-// Reads a face-down card for a reveal or a walrus target.
-Position readFaceDownPosition(
-    const Game& game,
-    const Rules& rules,
-    std::istream& input,
-    std::ostream& output,
-    FaceDownChoice purpose = FaceDownChoice::Reveal
-) {
-    std::string line;
-
-    while (true) {
-        output << (purpose == FaceDownChoice::Reveal
-            ? "Select a face-down card (A1-E5): "
-            : "Choose a face-down card to block (A1-E5): ");
-
-        if (!std::getline(input, line)) {
-            throw std::runtime_error("Input ended before a card was selected.");
-        }
-
-        Position position{};
-        if (!parsePosition(line, position)) {
-            output << "Invalid coordinate. Enter a row A-E followed by a column 1-5.\n";
-            continue;
-        }
-
-        if (!Board::isPlayablePosition(position.letter, position.number)) {
-            output << "C3 is the empty center and cannot be selected.\n";
-            continue;
-        }
-
-        if (game.isFaceUp(position.letter, position.number)) {
-            output << "That card is already face up. Choose another card.\n";
-            continue;
-        }
-
-        if (purpose == FaceDownChoice::Reveal &&
-            rules.isBlocked(position.letter, position.number)) {
-            output << "That card is blocked for this turn. Choose another card.\n";
-            continue;
-        }
-
-        return position;
-    }
-}
-
-// Reads a face-up card for penguin, or returns false if the player skips.
-bool readFaceUpPosition(
-    const Game& game, const Rules& rules, std::istream& input,
-    std::ostream& output, Position& position
-) {
-    std::string line;
-    while (true) {
-        output << "Choose a face-up card to turn down (A1-E5), or S to skip: ";
-        if (!std::getline(input, line)) {
-            throw std::runtime_error("Input ended before the penguin choice.");
-        }
-        const std::string choice = trim(line);
-        if (choice == "S" || choice == "s") {
-            return false;
-        }
-        if (!parsePosition(line, position) ||
-            !rules.canFlipPenguin(game, position.letter, position.number)) {
-            output << "Choose another face-up card or S to skip.\n";
-            continue;
-        }
-        return true;
-    }
-}
-
-// Reads the adjacent card selected for an octopus swap.
-Position readOctopusNeighbor(
-    const Rules& rules, const Position& position, std::istream& input, std::ostream& output
-) {
-    std::string line;
-    Position neighbor{};
-    while (true) {
-        output << "Octopus: choose an adjacent card to swap with: ";
-        if (!std::getline(input, line)) {
-            throw std::runtime_error("Input ended before the octopus choice.");
-        }
-        if (parsePosition(line, neighbor) &&
-            rules.canSwapOctopus(position.letter, position.number,
-                                 neighbor.letter, neighbor.number)) {
-            break;
-        }
-        output << "Choose an adjacent card in the same row or column.\n";
-    }
-
-    return neighbor;
 }
 
 // Reads a player count from two through four, retrying after invalid input.
@@ -397,55 +261,11 @@ Player& playRound(
             output << "The selected card is valid.\n";
             displayGame(game, mode, output);
 
-            const ExpertAction action = mode.expertRules
-                ? rules.expertAction(game) : ExpertAction::None;
-            bool boardChanged = false;
-            switch (action) {
-                case ExpertAction::Octopus: {
-                    const Position neighbor =
-                        readOctopusNeighbor(rules, position, inputStream, output);
-                    rules.swapOctopus(game, position.letter, position.number,
-                                      neighbor.letter, neighbor.number);
-                    output << "Octopus swapped with " << positionText(neighbor) << ".\n";
-                    boardChanged = true;
-                    break;
-                }
-                case ExpertAction::Penguin: {
-                    Position toHide{};
-                    if (readFaceUpPosition(game, rules, inputStream, output, toHide)) {
-                        rules.flipPenguin(game, toHide.letter, toHide.number);
-                        output << positionText(toHide) << " was turned face down.\n";
-                        boardChanged = true;
-                    } else {
-                        output << "Penguin: no card was turned face down.\n";
-                    }
-                    break;
-                }
-                case ExpertAction::Walrus: {
-                    output << "Walrus: block one face-down card for the next player.\n";
-                    const Position blocked =
-                        readFaceDownPosition(game, rules, inputStream, output,
-                                             FaceDownChoice::WalrusTarget);
-                    rules.blockForNextTurn(game, blocked.letter, blocked.number);
-                    output << positionText(blocked) << " is blocked for the next turn.\n";
-                    break;
-                }
-                case ExpertAction::Crab:
-                    output << "Crab: reveal another card immediately.\n";
-                    revealAgain = true;
-                    break;
-                case ExpertAction::Turtle: {
-                    const Player* skipped = rules.skipNextPlayer(game);
-                    if (skipped != nullptr) {
-                        output << "Turtle: " << skipped->getName()
-                               << " skips their next turn.\n";
-                    }
-                    break;
-                }
-                case ExpertAction::None:
-                    break;
-            }
-            if (boardChanged) {
+            const EffectResult effect = rules.applyEffect(
+                game, position, inputStream, output
+            );
+            revealAgain = effect.revealAgain;
+            if (effect.boardChanged) {
                 displayGame(game, mode, output);
             }
         }
@@ -557,10 +377,15 @@ int main() {
         std::cout << "\nGame created successfully.\n";
         std::cout << "Initial game state:\n";
         displayGame(game, mode, std::cout);
-        Rules rules;
+        std::unique_ptr<Rules> rules;
+        if (mode.expertRules) {
+            rules = std::make_unique<ExpertRules>();
+        } else {
+            rules = std::make_unique<Rules>();
+        }
 
-        while (!rules.gameOver(game)) {
-            initializeRound(game, rules);
+        while (!rules->gameOver(game)) {
+            initializeRound(game, *rules);
 
             std::cout << "\nPreparing round " << game.getRound() + 1 << ".\n";
             showPrivatePreviews(game, mode, std::cin, std::cout);
@@ -568,7 +393,7 @@ int main() {
             std::cout << "Round " << game.getRound() + 1 << " is ready.\n\n";
             displayGame(game, mode, std::cout);
 
-            Player& roundWinner = playRound(game, rules, mode, std::cin, std::cout);
+            Player& roundWinner = playRound(game, *rules, mode, std::cin, std::cout);
             std::cout << '\n';
             awardRoundWinner(game, roundWinner, rubisDeck, std::cout);
         }
