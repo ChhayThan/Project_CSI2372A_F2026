@@ -12,7 +12,6 @@
 #include <ctime>
 #include <exception>
 #include <iostream>
-#include <memory>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -349,6 +348,7 @@ void displayFinalResults(const Game& game, std::ostream& output) {
 }
 
 int main() {
+    Rules* rules = nullptr;
     try {
         std::cout << "Memoarrr!\n\n";
 
@@ -377,11 +377,10 @@ int main() {
         std::cout << "\nGame created successfully.\n";
         std::cout << "Initial game state:\n";
         displayGame(game, mode, std::cout);
-        std::unique_ptr<Rules> rules;
         if (mode.expertRules) {
-            rules = std::make_unique<ExpertRules>();
+            rules = new ExpertRules();
         } else {
-            rules = std::make_unique<Rules>();
+            rules = new Rules();
         }
 
         while (!rules->gameOver(game)) {
@@ -399,7 +398,10 @@ int main() {
         }
 
         displayFinalResults(game, std::cout);
+        delete rules;
+        rules = nullptr;
     } catch (const std::exception& error) {
+        delete rules;
         std::cerr << "Game error: " << error.what() << '\n';
         return 1;
     }

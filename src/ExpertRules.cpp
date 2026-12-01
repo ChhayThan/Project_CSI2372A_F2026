@@ -99,14 +99,39 @@ ExpertRules::ExpertRules()
     : hasPendingBlock(false), pendingBlockLetter(Letter::A),
       pendingBlockNumber(Number::One), hasCurrentBlock(false),
       currentBlockLetter(Letter::A), currentBlockNumber(Number::One) {
-    effects.emplace(FaceAnimal::Octopus, std::make_unique<OctopusEffect>());
-    effects.emplace(FaceAnimal::Penguin, std::make_unique<PenguinEffect>());
-    effects.emplace(FaceAnimal::Walrus, std::make_unique<WalrusEffect>());
-    effects.emplace(FaceAnimal::Crab, std::make_unique<CrabEffect>());
-    effects.emplace(FaceAnimal::Turtle, std::make_unique<TurtleEffect>());
+    try {
+        registerEffect(FaceAnimal::Octopus, new OctopusEffect());
+        registerEffect(FaceAnimal::Penguin, new PenguinEffect());
+        registerEffect(FaceAnimal::Walrus, new WalrusEffect());
+        registerEffect(FaceAnimal::Crab, new CrabEffect());
+        registerEffect(FaceAnimal::Turtle, new TurtleEffect());
+    } catch (...) {
+        for (const auto& entry : effects) {
+            delete entry.second;
+        }
+        effects.clear();
+        throw;
+    }
 }
 
-ExpertRules::~ExpertRules() = default;
+ExpertRules::~ExpertRules() {
+    for (const auto& entry : effects) {
+        delete entry.second;
+    }
+}
+
+void ExpertRules::registerEffect(FaceAnimal animal, AnimalEffect* effect) {
+    try {
+        if (effects.emplace(animal, effect).second) {
+            return;
+        }
+    } catch (...) {
+        delete effect;
+        throw;
+    }
+    delete effect;
+    throw std::logic_error("Duplicate expert effect registration.");
+}
 
 void ExpertRules::resetTurnOrder() {
     Rules::resetTurnOrder();

@@ -3,7 +3,6 @@
 #include "Rules.h"
 
 #include <map>
-#include <memory>
 
 class AnimalEffect;
 
@@ -12,6 +11,10 @@ class ExpertRules : public Rules {
     public:
         ExpertRules();
         ~ExpertRules() override;
+        ExpertRules(const ExpertRules&) = delete;
+        ExpertRules& operator=(const ExpertRules&) = delete;
+        ExpertRules(ExpertRules&&) = delete;
+        ExpertRules& operator=(ExpertRules&&) = delete;
 
         // Resets walrus state along with base turn order at round start.
         void resetTurnOrder() override;
@@ -37,7 +40,9 @@ class ExpertRules : public Rules {
         void blockForNextTurn(const Game& game, Letter letter, Number number);
 
     private:
-        std::map<FaceAnimal, std::unique_ptr<AnimalEffect>> effects;
+        // Owns each effect pointer; the destructor deletes every registered effect.
+        std::map<FaceAnimal, AnimalEffect*> effects;
+        void registerEffect(FaceAnimal animal, AnimalEffect* effect);
         bool hasPendingBlock;
         Letter pendingBlockLetter;
         Number pendingBlockNumber;
