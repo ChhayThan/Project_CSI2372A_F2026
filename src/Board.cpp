@@ -9,7 +9,7 @@ Board::Board() {
     for (int r = 0; r < 5; ++r) {
         for (int c = 0; c < 5; ++c) {
             
-            if (r == 2 && c == 2) {
+            if (!isPlayablePosition(static_cast<Letter>(r), static_cast<Number>(c))) {
                 cards[r][c] = nullptr;
                 faceUp[r][c] = false;
                 continue;
@@ -27,9 +27,9 @@ Board::Board() {
 }
 
 
-bool Board::isValid(const Letter& letter, const Number& number) const {
-    int r = static_cast<int>(letter);
-    int c = static_cast<int>(number);
+bool Board::isPlayablePosition(Letter letter, Number number) {
+    const int r = static_cast<int>(letter);
+    const int c = static_cast<int>(number);
 
     return (r >= 0 && r < 5 && c >= 0 && c < 5 && !(r == 2 && c == 2));
 }
@@ -38,7 +38,7 @@ bool Board::isFaceUp(const Letter& letter, const Number& number) const {
     int row = static_cast<int>(letter);
     int col = static_cast<int>(number);
 
-    if(!isValid(letter, number)){
+    if(!isPlayablePosition(letter, number)){
         throw OutOfRange("Invalid card position or center position C3.");
     }
 
@@ -49,7 +49,7 @@ bool Board::turnFaceUp(const Letter& letter, const Number& number){
     int row = static_cast<int>(letter);
     int col = static_cast<int>(number);
 
-    if(!isValid(letter, number)){
+    if(!isPlayablePosition(letter, number)){
         throw OutOfRange("Invalid card position or center position C3.");
     }
 
@@ -65,7 +65,7 @@ bool Board::turnFaceDown(const Letter& letter, const Number& number){
     int row = static_cast<int>(letter);
     int col = static_cast<int>(number);
 
-    if(!isValid(letter, number)){
+    if(!isPlayablePosition(letter, number)){
         throw OutOfRange("Invalid card position or center position C3.");
     }
 
@@ -81,7 +81,7 @@ Card* Board::getCard(const Letter& letter, const Number& number) const {
     int row = static_cast<int>(letter);
     int col = static_cast<int>(number);
 
-    if(!isValid(letter, number)){
+    if(!isPlayablePosition(letter, number)){
         throw OutOfRange("Invalid card position or center position C3.");
     }
 
@@ -92,7 +92,7 @@ void Board::setCard(const Letter& letter, const Number& number, Card* card){
     int row = static_cast<int>(letter);
     int col = static_cast<int>(number);
 
-    if(!isValid(letter, number)){
+    if(!isPlayablePosition(letter, number)){
         throw OutOfRange("Invalid card position or center position C3.");
     }
     cards[row][col] = card;
@@ -122,7 +122,7 @@ std::ostream& operator<<(std::ostream& os, const Board& board){
             }
 
             for (int col = 0; col < COLS; col++) {
-                if(row == 2 && col == 2){
+                if(!Board::isPlayablePosition(static_cast<Letter>(row), static_cast<Number>(col))){
                     os << "   ";
                 }else{
                     Card* card = board.cards[row][col];

@@ -40,3 +40,9 @@ enum class Number {
     Four, 
     Five 
 };
+
+// A row and column on the board.
+struct Position {
+    Letter letter;
+    Number number;
+};

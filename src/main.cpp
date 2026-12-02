@@ -1,11 +1,12 @@
 #include "CardDeck.h"
+#include "ExpertRules.h"
+#include "Input.h"
 #include "Game.h"
 #include "Player.h"
 #include "Rules.h"
 #include "RubisDeck.h"
 
 #include <algorithm>
-#include <cctype>
 #include <cstddef>
 #include <cstdlib>
 #include <ctime>
@@ -16,79 +17,42 @@
 #include <string>
 #include <vector>
 
-// Identifies one card position on the Board.
-struct Position {
-    Letter letter;
-    Number number;
+// The two expert options can be enabled independently or together.
+struct GameMode {
+    bool expertDisplay;
+    bool expertRules;
 };
 
-// Removes leading and trailing whitespace from user-entered text.
-std::string trim(const std::string& text) {
-    const std::string whitespace = " \t\r\n";
-    const std::string::size_type first = text.find_first_not_of(whitespace);
-
-    if (first == std::string::npos) {
-        return "";
-    }
-
-    const std::string::size_type last = text.find_last_not_of(whitespace);
-    return text.substr(first, last - first + 1);
-}
-
-// Converts a coordinate such as A1 or d4 into its Board enumerations.
-bool parsePosition(const std::string& text, Position& position) {
-    const std::string coordinate = trim(text);
-    if (coordinate.size() != 2) {
-        return false;
-    }
-
-    const char row = static_cast<char>(
-        std::toupper(static_cast<unsigned char>(coordinate[0]))
-    );
-    const char column = coordinate[1];
-
-    if (row < 'A' || row > 'E' || column < '1' || column > '5') {
-        return false;
-    }
-
-    position.letter = static_cast<Letter>(row - 'A');
-    position.number = static_cast<Number>(column - '1');
-    return true;
-}
-
-// Reads a valid, face-down, non-center Board position.
-Position readFaceDownPosition(
-    const Game& game,
-    std::istream& input,
-    std::ostream& output
-) {
+// Reads one of the four supported combinations of display and rules.
+GameMode readGameMode(std::istream& input, std::ostream& output) {
     std::string line;
-
     while (true) {
-        output << "Select a face-down card (A1-E5): ";
-
+        output << "Choose a game mode:\n"
+               << "1. Base game\n"
+               << "2. Expert Display\n"
+               << "3. Expert Rules\n"
+               << "4. Both expert modes\n"
+               << "Enter 1-4: ";
         if (!std::getline(input, line)) {
-            throw std::runtime_error("Input ended before a card was selected.");
+            throw std::runtime_error("Input ended before a game mode was selected.");
         }
-
-        Position position{};
-        if (!parsePosition(line, position)) {
-            output << "Invalid coordinate. Enter a row A-E followed by a column 1-5.\n";
-            continue;
-        }
-
-        if (position.letter == Letter::C && position.number == Number::Three) {
-            output << "C3 is the empty center and cannot be selected.\n";
-            continue;
-        }
-
-        if (game.isFaceUp(position.letter, position.number)) {
-            output << "That card is already face up. Choose another card.\n";
-            continue;
-        }
-
-        return position;
+        const std::string choice = trim(line);
+        if (choice == "1") return {false, false};
+        if (choice == "2") return {true, false};
+        if (choice == "3") return {false, true};
+        if (choice == "4") return {true, true};
+        output << "Invalid mode. Please enter 1, 2, 3, or 4.\n";
     }
+}
+
+// Display renderer for the base game or expert display mode, including the board and all players.
+void displayGame(const Game& game, const GameMode& mode, std::ostream& output) {
+    if (!mode.expertDisplay) {
+        output << game;
+        return;
+    }
+
+    // expert display mode implementation here
 }
 
 // Reads a player count from two through four, retrying after invalid input.
@@ -207,6 +171,7 @@ void initializeRound(Game& game, Rules& rules) {
 void showPrivatePreview(
     Game& game,
     const Player& player,
+    const GameMode& mode,
     std::istream& input,
     std::ostream& output
 ) {
@@ -220,7 +185,8 @@ void showPrivatePreview(
         game.turnFaceUp(position.letter, position.number);
     }
 
-    output << "\n" << game;
+    output << '\n';
+    displayGame(game, mode, output);
     output << "Press Enter when you are finished viewing your cards.";
     waitForEnter(input);
 
@@ -235,40 +201,13 @@ void showPrivatePreview(
 // Gives every player their private preview in insertion order.
 void showPrivatePreviews(
     Game& game,
+    const GameMode& mode,
     std::istream& input,
     std::ostream& output
 ) {
     for (const Player& player : game.getPlayers()) {
-        showPrivatePreview(game, player, input, output);
+        showPrivatePreview(game, player, mode, input, output);
     }
-}
-
-// Returns true when at least one non-center card remains face down.
-bool hasFaceDownCard(const Game& game) {
-    const Letter letters[] = {
-        Letter::A, Letter::B, Letter::C, Letter::D, Letter::E
-    };
-    const Number numbers[] = {
-        Number::One,
-        Number::Two,
-        Number::Three,
-        Number::Four,
-        Number::Five
-    };
-
-    for (Letter letter : letters) {
-        for (Number number : numbers) {
-            if (letter == Letter::C && number == Number::Three) {
-                continue;
-            }
-
-            if (!game.isFaceUp(letter, number)) {
-                return true;
-            }
-        }
-    }
-
-    return false;
 }
 
 // Returns the sole active player after a round has ended.
@@ -282,42 +221,56 @@ Player& getRoundWinner(Game& game) {
     throw std::logic_error("Round ended without an active player.");
 }
 
-// Runs base-game turns until only one player remains active.
+// Runs base or expert turns until only one player remains active.
 Player& playRound(
     Game& game,
     Rules& rules,
+    const GameMode& mode,
     std::istream& inputStream,
     std::ostream& output
 ) {
     while (!rules.roundOver(game)) {
         const Player& selectedPlayer = rules.getNextPlayer(game);
         const Side selectedSide = selectedPlayer.getSide();
+        rules.beginTurn();
 
         output << "\n" << selectedPlayer.getName() << "'s turn.\n";
+        bool revealAgain = true;
+        while (revealAgain && selectedPlayer.isActive()) {
+            revealAgain = false;
+            if (!rules.hasSelectableFaceDownCard(game)) {
+                output << "No selectable face-down cards remain. "
+                       << selectedPlayer.getName() << " is out of this round.\n";
+                game.getPlayer(selectedSide).setActive(false);
+                break;
+            }
 
-        if (!hasFaceDownCard(game)) {
-            output << "No face-down cards remain. " << selectedPlayer.getName()
-                   << " is out of this round.\n";
-            game.getPlayer(selectedSide).setActive(false);
-            output << game;
-            continue;
-        }
+            const Position position =
+                readFaceDownPosition(game, rules, inputStream, output);
+            game.turnFaceUp(position.letter, position.number);
+            game.setCurrentCard(game.getCard(position.letter, position.number));
 
-        const Position position =
-            readFaceDownPosition(game, inputStream, output);
-
-        game.turnFaceUp(position.letter, position.number);
-        game.setCurrentCard(game.getCard(position.letter, position.number));
-
-        if (rules.isValid(game)) {
+            // A failed match ends this player's turn before any animal ability.
+            if (!rules.isValid(game)) {
+                output << "The selected card does not match. "
+                       << selectedPlayer.getName() << " is out of this round.\n";
+                game.getPlayer(selectedSide).setActive(false);
+                break;
+            }
             output << "The selected card is valid.\n";
-        } else {
-            output << "The selected card does not match. "
-                   << selectedPlayer.getName() << " is out of this round.\n";
-            game.getPlayer(selectedSide).setActive(false);
-        }
+            displayGame(game, mode, output);
 
-        output << game;
+            const EffectResult effect = rules.applyEffect(
+                game, position, inputStream, output
+            );
+            revealAgain = effect.revealAgain;
+            if (effect.boardChanged) {
+                displayGame(game, mode, output);
+            }
+        }
+        if (!selectedPlayer.isActive()) {
+            displayGame(game, mode, output);
+        }
     }
 
     return getRoundWinner(game);
@@ -395,8 +348,11 @@ void displayFinalResults(const Game& game, std::ostream& output) {
 }
 
 int main() {
+    Rules* rules = nullptr;
     try {
-        std::cout << "Memoarrr! - Base Game Setup\n\n";
+        std::cout << "Memoarrr!\n\n";
+
+        const GameMode mode = readGameMode(std::cin, std::cout);
 
         const int playerCount = readPlayerCount(std::cin, std::cout);
         std::vector<std::string> playerNames;
@@ -418,27 +374,34 @@ int main() {
             game.addPlayer(Player(playerNames[index], playerSides[index]));
         }
 
-        std::cout << "\nBase game created successfully.\n";
+        std::cout << "\nGame created successfully.\n";
         std::cout << "Initial game state:\n";
-        std::cout << game;
-        Rules rules;
+        displayGame(game, mode, std::cout);
+        if (mode.expertRules) {
+            rules = new ExpertRules();
+        } else {
+            rules = new Rules();
+        }
 
-        while (!rules.gameOver(game)) {
-            initializeRound(game, rules);
+        while (!rules->gameOver(game)) {
+            initializeRound(game, *rules);
 
             std::cout << "\nPreparing round " << game.getRound() + 1 << ".\n";
-            showPrivatePreviews(game, std::cin, std::cout);
+            showPrivatePreviews(game, mode, std::cin, std::cout);
 
             std::cout << "Round " << game.getRound() + 1 << " is ready.\n\n";
-            std::cout << game;
+            displayGame(game, mode, std::cout);
 
-            Player& roundWinner = playRound(game, rules, std::cin, std::cout);
+            Player& roundWinner = playRound(game, *rules, mode, std::cin, std::cout);
             std::cout << '\n';
             awardRoundWinner(game, roundWinner, rubisDeck, std::cout);
         }
 
         displayFinalResults(game, std::cout);
+        delete rules;
+        rules = nullptr;
     } catch (const std::exception& error) {
+        delete rules;
         std::cerr << "Game error: " << error.what() << '\n';
         return 1;
     }
