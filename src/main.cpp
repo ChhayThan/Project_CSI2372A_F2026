@@ -1,3 +1,4 @@
+#include "BoardDisplay.h"
 #include "CardDeck.h"
 #include "ExpertRules.h"
 #include "Input.h"
@@ -45,14 +46,9 @@ GameMode readGameMode(std::istream& input, std::ostream& output) {
     }
 }
 
-// Display renderer for the base game or expert display mode, including the board and all players.
-void displayGame(const Game& game, const GameMode& mode, std::ostream& output) {
-    if (!mode.expertDisplay) {
-        output << game;
-        return;
-    }
-
-    // expert display mode implementation here
+// Prints the current game state using the Board's configured display strategy.
+void displayGame(const Game& game, std::ostream& output) {
+    output << game;
 }
 
 // Reads a player count from two through four, retrying after invalid input.
@@ -171,7 +167,6 @@ void initializeRound(Game& game, Rules& rules) {
 void showPrivatePreview(
     Game& game,
     const Player& player,
-    const GameMode& mode,
     std::istream& input,
     std::ostream& output
 ) {
@@ -186,7 +181,7 @@ void showPrivatePreview(
     }
 
     output << '\n';
-    displayGame(game, mode, output);
+    displayGame(game, output);
     output << "Press Enter when you are finished viewing your cards.";
     waitForEnter(input);
 
@@ -201,12 +196,11 @@ void showPrivatePreview(
 // Gives every player their private preview in insertion order.
 void showPrivatePreviews(
     Game& game,
-    const GameMode& mode,
     std::istream& input,
     std::ostream& output
 ) {
     for (const Player& player : game.getPlayers()) {
-        showPrivatePreview(game, player, mode, input, output);
+        showPrivatePreview(game, player, input, output);
     }
 }
 
@@ -225,7 +219,6 @@ Player& getRoundWinner(Game& game) {
 Player& playRound(
     Game& game,
     Rules& rules,
-    const GameMode& mode,
     std::istream& inputStream,
     std::ostream& output
 ) {
@@ -258,18 +251,18 @@ Player& playRound(
                 break;
             }
             output << "The selected card is valid.\n";
-            displayGame(game, mode, output);
+            displayGame(game, output);
 
             const EffectResult effect = rules.applyEffect(
                 game, position, inputStream, output
             );
             revealAgain = effect.revealAgain;
             if (effect.boardChanged) {
-                displayGame(game, mode, output);
+                displayGame(game, output);
             }
         }
         if (!selectedPlayer.isActive()) {
-            displayGame(game, mode, output);
+            displayGame(game, output);
         }
     }
 
@@ -368,6 +361,10 @@ int main() {
         RubisDeck& rubisDeck = RubisDeck::make_RubisDeck();
 
         Game game;
+        if (mode.expertDisplay) {
+            game.setBoardDisplay(new ExpertBoardDisplay());
+        }
+
         const std::vector<Side> playerSides = getPlayerSides(playerCount);
 
         for (int index = 0; index < playerCount; ++index) {
@@ -376,7 +373,7 @@ int main() {
 
         std::cout << "\nGame created successfully.\n";
         std::cout << "Initial game state:\n";
-        displayGame(game, mode, std::cout);
+        displayGame(game, std::cout);
         if (mode.expertRules) {
             rules = new ExpertRules();
         } else {
@@ -387,12 +384,12 @@ int main() {
             initializeRound(game, *rules);
 
             std::cout << "\nPreparing round " << game.getRound() + 1 << ".\n";
-            showPrivatePreviews(game, mode, std::cin, std::cout);
+            showPrivatePreviews(game, std::cin, std::cout);
 
             std::cout << "Round " << game.getRound() + 1 << " is ready.\n\n";
-            displayGame(game, mode, std::cout);
+            displayGame(game, std::cout);
 
-            Player& roundWinner = playRound(game, *rules, mode, std::cin, std::cout);
+            Player& roundWinner = playRound(game, *rules, std::cin, std::cout);
             std::cout << '\n';
             awardRoundWinner(game, roundWinner, rubisDeck, std::cout);
         }

@@ -105,6 +105,10 @@ void Game::setCard(const Letter& letter, const Number& number, Card* card) {
     board.setCard(letter, number, card);
 }
 
+void Game::setBoardDisplay(BoardDisplay* display) {
+    board.setDisplay(display);
+}
+
 std::ostream& operator<<(std::ostream& os, const Game& game) {
     os << game.board;
 

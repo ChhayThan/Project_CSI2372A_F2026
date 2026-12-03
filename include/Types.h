@@ -1,14 +1,14 @@
 #pragma once
 
-// Shared type declarations will be added here.
-
-enum class Side{
-    top, 
-    bottom, 
-    left, 
+// Identifies which side of the board a player sits on.
+enum class Side {
+    top,
+    bottom,
+    left,
     right
 };
 
+// The five animals appearing on memory cards.
 enum class FaceAnimal {
     Octopus,
     Penguin,
@@ -17,6 +17,7 @@ enum class FaceAnimal {
     Turtle
 };
 
+// The five background colours appearing on memory cards.
 enum class FaceBackground {
     Blue,
     Green,
@@ -25,20 +26,22 @@ enum class FaceBackground {
     Purple
 };
 
-enum class Letter { 
-    A, 
-    B, 
-    C, 
-    D, 
-    E 
+// Row coordinates (A through E) on the board.
+enum class Letter {
+    A,
+    B,
+    C,
+    D,
+    E
 };
 
-enum class Number { 
+// Column coordinates (1 through 5) on the board.
+enum class Number {
     One,
-    Two, 
-    Three, 
-    Four, 
-    Five 
+    Two,
+    Three,
+    Four,
+    Five
 };
 
 // A row and column on the board.

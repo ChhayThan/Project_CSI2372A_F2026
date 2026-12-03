@@ -1,6 +1,4 @@
-// RubisDeck implementation will be added here.
-
-#include "../include/RubisDeck.h"
+#include "RubisDeck.h"
 
 RubisDeck::RubisDeck() {
     int values[] = {1, 1, 1, 2, 2, 3, 4};

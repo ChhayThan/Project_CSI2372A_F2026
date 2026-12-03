@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Board.h"
+#include "BoardDisplay.h"
 #include "Player.h"
 
 #include <ostream>
@@ -59,6 +60,9 @@ class Game {
 
         // Replaces the card pointer stored at the requested board position.
         void setCard(const Letter& letter, const Number& number, Card* card);
+
+        // Configures the board's display strategy.
+        void setBoardDisplay(BoardDisplay* display);
 
         // Prints the board followed by all players in insertion order.
         friend std::ostream& operator<<(std::ostream& os, const Game& game);
