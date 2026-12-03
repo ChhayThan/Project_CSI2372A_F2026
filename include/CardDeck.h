@@ -1,14 +1,14 @@
 #pragma once
 
-// CardDeck declarations will be added here.
-
-#include "DeckFactory.h"
 #include "Card.h"
+#include "DeckFactory.h"
 
-class CardDeck : public DeckFactory<Card>{
+// Singleton deck containing all 25 unique memory cards.
+class CardDeck : public DeckFactory<Card> {
     public:
+        // Returns the single shared CardDeck instance.
         static CardDeck& make_CardDeck();
-    
+
     private:
         CardDeck();
 };

@@ -1,44 +1,51 @@
 #pragma once
 
-// DeckFactory declarations will be added here.
-
-#include <vector>
 #include <algorithm>
-#include <random>
 #include <cstddef>
+#include <vector>
 
+// Abstract factory base class template managing a shuffled deck of Card or Rubis items.
 template <typename C>
-class DeckFactory{
+class DeckFactory {
     public:
         DeckFactory(const DeckFactory&) = delete;
         DeckFactory& operator=(const DeckFactory&) = delete;
 
+        // Shuffles all items in the deck and resets the draw index.
         void shuffle();
+
+        // Returns the next item in the deck, or nullptr if the deck is empty.
         C* getNext();
+
+        // Returns true if no items remain in the deck.
         bool isEmpty() const;
+
+        // Pure virtual destructor that frees all owned deck items.
         virtual ~DeckFactory() = 0;
 
     protected:
         std::vector<C*> deck;
         std::size_t currentIndex;
-        DeckFactory(); // made it protected so only derived class can call it since its an abstract factory
+
+        // Protected constructor so only derived deck classes can instantiate it.
+        DeckFactory();
 };
 
 template <typename C>
-DeckFactory<C>::DeckFactory() : currentIndex(0){}
+DeckFactory<C>::DeckFactory() : currentIndex(0) {}
 
 template <typename C>
-void DeckFactory<C>::shuffle(){
+void DeckFactory<C>::shuffle() {
     std::random_shuffle(deck.begin(), deck.end());
     currentIndex = 0;
 }
 
 template <typename C>
-C* DeckFactory<C>::getNext(){
-    if(isEmpty()){
+C* DeckFactory<C>::getNext() {
+    if (isEmpty()) {
         return nullptr;
     }
-    
+
     return deck[currentIndex++];
 }
 

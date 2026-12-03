@@ -1,14 +1,13 @@
-// Rubis implementation will be added here.
+#include "Rubis.h"
 
-#include "../include/Rubis.h"
+Rubis::Rubis(int numberOfRubis) : rubies(numberOfRubis) {}
 
-Rubis::Rubis(int numberOfRubis) : rubies(numberOfRubis){}
-
-Rubis::operator int() const{
+Rubis::operator int() const {
     return rubies;
 }
 
 std::ostream& operator<<(std::ostream& os, const Rubis& rubie) {
-    os << static_cast<int>(rubie) << " rubies";
+    const int value = static_cast<int>(rubie);
+    os << value << (value == 1 ? " ruby" : " rubies");
     return os;
 }

@@ -1,9 +1,7 @@
-// CardDeck implementation will be added here.
+#include "CardDeck.h"
+#include "Types.h"
 
-#include "../include/CardDeck.h"
-#include "../include/Types.h"
-
-CardDeck::CardDeck(){
+CardDeck::CardDeck() {
     FaceAnimal animals[] = {
         FaceAnimal::Crab, FaceAnimal::Penguin, FaceAnimal::Octopus, FaceAnimal::Turtle, FaceAnimal::Walrus
     };
@@ -20,7 +18,7 @@ CardDeck::CardDeck(){
     shuffle();
 }
 
-CardDeck& CardDeck::make_CardDeck(){
-    static CardDeck instance; // now it will be same throughout the entire program
+CardDeck& CardDeck::make_CardDeck() {
+    static CardDeck instance; // Returns the same deck throughout the program.
     return instance;
 }
