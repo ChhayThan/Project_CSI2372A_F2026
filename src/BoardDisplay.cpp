@@ -4,47 +4,26 @@
 #include "Card.h"
 #include "Input.h"
 
+#include <array>
 #include <cstddef>
+#include <string>
 #include <vector>
 
 void StandardBoardDisplay::print(std::ostream& os, const Board& board) const {
-    const int ROWS = 5;
-    const int COLS = 5;
+    const std::array<std::string, 19>& screenRows = board.getScreenRows();
 
-    for (int row = 0; row < ROWS; ++row) {
-        const Letter letter = static_cast<Letter>(row);
-
-        for (int cardRow = 0; cardRow < 3; ++cardRow) {
-            if (cardRow == 1) {
-                os << static_cast<char>('A' + row) << "   ";
-            } else {
-                os << "    ";
-            }
-
-            for (int col = 0; col < COLS; ++col) {
-                const Number number = static_cast<Number>(col);
-
-                if (!Board::isPlayablePosition(letter, number)) {
-                    os << "   ";
-                } else {
-                    const Card* card = board.getCard(letter, number);
-                    if (board.isFaceUp(letter, number)) {
-                        os << (*card)(cardRow);
-                    } else {
-                        os << "zzz";
-                    }
-                }
-
-                if (col < COLS - 1) {
-                    os << ' ';
-                }
-            }
+    for (std::size_t line = 0; line < screenRows.size(); ++line) {
+        if (line % 4 == 3) {
             os << '\n';
+            continue;
         }
 
-        if (row < ROWS - 1) {
-            os << '\n';
+        if (line % 4 == 1) {
+            os << static_cast<char>('A' + static_cast<int>(line / 4)) << "   ";
+        } else {
+            os << "    ";
         }
+        os << screenRows[line] << '\n';
     }
 
     os << "\n     1   2   3   4   5\n";

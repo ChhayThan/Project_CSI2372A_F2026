@@ -1,14 +1,17 @@
 #include "Board.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <stdexcept>
 
 Board::Board()
     : cards(5, std::vector<Card*>(5, nullptr)),
       faceUp(5, std::vector<bool>(5, false)),
       faceUpOrder(),
-      display(nullptr) {
+      display(nullptr),
+      screenRows() {
 
+    screenRows.fill(std::string(19, ' '));
     CardDeck& deck = CardDeck::make_CardDeck();
 
     for (int r = 0; r < 5; ++r) {
@@ -17,6 +20,7 @@ Board::Board()
             if (!isPlayablePosition(static_cast<Letter>(r), static_cast<Number>(c))) {
                 cards[r][c] = nullptr;
                 faceUp[r][c] = false;
+                updateScreenCell(r, c);
                 continue;
             }
 
@@ -27,6 +31,7 @@ Board::Board()
 
             cards[r][c] = nextCard;
             faceUp[r][c] = false;
+            updateScreenCell(r, c);
         }
     }
 
@@ -69,6 +74,7 @@ bool Board::turnFaceUp(const Letter& letter, const Number& number) {
 
     faceUp[row][col] = true;
     faceUpOrder.push_back({letter, number});
+    updateScreenCell(row, col);
     return true;
 }
 
@@ -92,6 +98,7 @@ bool Board::turnFaceDown(const Letter& letter, const Number& number) {
             break;
         }
     }
+    updateScreenCell(row, col);
     return true;
 }
 
@@ -115,6 +122,7 @@ void Board::setCard(const Letter& letter, const Number& number, Card* card) {
     }
 
     cards[row][col] = card;
+    updateScreenCell(row, col);
 }
 
 void Board::allFacesDown() {
@@ -122,10 +130,36 @@ void Board::allFacesDown() {
         std::fill(row.begin(), row.end(), false);
     }
     faceUpOrder.clear();
+
+    for (int r = 0; r < 5; ++r) {
+        for (int c = 0; c < 5; ++c) {
+            updateScreenCell(r, c);
+        }
+    }
 }
 
 const std::vector<Position>& Board::getFaceUpPositions() const {
     return faceUpOrder;
+}
+
+const std::array<std::string, 19>& Board::getScreenRows() const {
+    return screenRows;
+}
+
+void Board::updateScreenCell(int row, int col) {
+    const Letter letter = static_cast<Letter>(row);
+    const Number number = static_cast<Number>(col);
+    const bool playable = isPlayablePosition(letter, number);
+
+    for (int cardRow = 0; cardRow < 3; ++cardRow) {
+        std::string tile = "   ";
+        if (playable && cards[row][col] != nullptr) {
+            tile = faceUp[row][col] ? (*cards[row][col])(cardRow) : "zzz";
+        }
+        screenRows[static_cast<std::size_t>(row * 4 + cardRow)].replace(
+            static_cast<std::size_t>(col * 4), 3, tile
+        );
+    }
 }
 
 void Board::setDisplay(BoardDisplay* newDisplay) {

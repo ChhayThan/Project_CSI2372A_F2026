@@ -5,6 +5,7 @@
 #include "CardDeck.h"
 #include "Types.h"
 
+#include <array>
 #include <ostream>
 #include <stdexcept>
 #include <string>
@@ -46,6 +47,9 @@ class Board {
         // Returns currently face-up coordinates in reveal order.
         const std::vector<Position>& getFaceUpPositions() const;
 
+        // Returns the 19x19 character rows representing the board grid display.
+        const std::array<std::string, 19>& getScreenRows() const;
+
         // Takes ownership of a new display strategy and deletes the previous one.
         void setDisplay(BoardDisplay* newDisplay);
 
@@ -64,6 +68,12 @@ class Board {
 
         // Owned display strategy deleted in the destructor.
         BoardDisplay* display;
+
+        // 19x19 character buffer representing the 5x5 card grid display.
+        std::array<std::string, 19> screenRows;
+
+        // Refreshes the 3x3 character slice in screenRows for one board cell.
+        void updateScreenCell(int row, int col);
 };
 
 // Exception thrown when an invalid coordinate or C3 is accessed.
