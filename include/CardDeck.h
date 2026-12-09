@@ -10,5 +10,6 @@ class CardDeck : public DeckFactory<Card> {
         static CardDeck& make_CardDeck();
 
     private:
+        // Populates and shuffles all 25 animal and background combinations.
         CardDeck();
 };

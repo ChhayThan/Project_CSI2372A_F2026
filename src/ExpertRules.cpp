@@ -10,12 +10,14 @@
 class AnimalEffect {
     public:
         virtual ~AnimalEffect() = default;
+        // Executes the revealed animal's ability and returns any turn or board changes.
         virtual EffectResult apply(
             ExpertRules& rules, Game& game, const Position& position,
             std::istream& input, std::ostream& output
         ) const = 0;
 };
 
+// Swaps the revealed octopus with an orthogonally adjacent card chosen by the player.
 class OctopusEffect : public AnimalEffect {
     public:
         EffectResult apply(
@@ -30,6 +32,7 @@ class OctopusEffect : public AnimalEffect {
         }
 };
 
+// Lets the player turn another face-up card face down unless penguin was revealed first.
 class PenguinEffect : public AnimalEffect {
     public:
         EffectResult apply(
@@ -50,6 +53,7 @@ class PenguinEffect : public AnimalEffect {
         }
 };
 
+// Prompts the player to block one face-down card for the next player's turn.
 class WalrusEffect : public AnimalEffect {
     public:
         EffectResult apply(
@@ -69,6 +73,7 @@ class WalrusEffect : public AnimalEffect {
         }
 };
 
+// Requires the active player to immediately reveal another card.
 class CrabEffect : public AnimalEffect {
     public:
         EffectResult apply(
@@ -80,6 +85,7 @@ class CrabEffect : public AnimalEffect {
         }
 };
 
+// Advances turn order so the next active player skips their upcoming turn.
 class TurtleEffect : public AnimalEffect {
     public:
         EffectResult apply(

@@ -1,3 +1,5 @@
+// Console driver for the 7-round Memoarrr! memory game supporting base and expert modes.
+
 #include "BoardDisplay.h"
 #include "CardDeck.h"
 #include "ExpertRules.h"
@@ -340,6 +342,7 @@ void displayFinalResults(const Game& game, std::ostream& output) {
            << (winningScore == 1 ? " ruby.\n" : " rubies.\n");
 }
 
+// Runs game setup, the 7-round game loop, and final score reporting.
 int main() {
     Rules* rules = nullptr;
     try {

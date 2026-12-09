@@ -9,6 +9,7 @@
 #include <ostream>
 #include <stdexcept>
 
+// Formats a board position as a two-character coordinate string such as A1.
 std::string positionText(const Position& position) {
     return std::string(1, static_cast<char>('A' + static_cast<int>(position.letter))) +
            static_cast<char>('1' + static_cast<int>(position.number));

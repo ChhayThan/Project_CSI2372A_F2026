@@ -10,5 +10,6 @@ class RubisDeck : public DeckFactory<Rubis> {
         static RubisDeck& make_RubisDeck();
 
     private:
+        // Populates and shuffles the 7 ruby reward cards (1 to 4 rubies).
         RubisDeck();
 };
